@@ -246,6 +246,7 @@ function listenRoom(){
 
 async function createRoom(){
  await requireFirebaseAuth();
+ sessionDate=localDateString();sessionDateInput.value=sessionDate;localStorage.setItem("mahjong_v5_session_date",sessionDate);
  roomCode=Math.random().toString(36).slice(2,8).toUpperCase();
  localStorage.setItem("mahjong_room_code",roomCode);
  localStorage.setItem("mahjong_room_started","false");
@@ -278,8 +279,11 @@ async function joinRoom(){
    players=Array.isArray(data.players)?data.players:Object.values(data.players||{});
    tables=Array.isArray(data.tables)?data.tables:clone(DEF_T);
    selectedMembers=(Array.isArray(data.selectedMembers)?data.selectedMembers:Object.values(data.selectedMembers||{})).map(Number);
-   sessionDate=String(data.sessionDate||sessionDate);
+   // Always start a newly joined device on today's local date, not the room's stale setup date.
+   sessionDate=localDateString();
    sessionDateInput.value=sessionDate;
+   localStorage.setItem("mahjong_v5_session_date",sessionDate);
+   await set(roomRef("sessionDate"),sessionDate);
    const hv=data.history||{};
    history=Object.entries(hv).map(([key,h])=>({...h,id:key}));
    const alreadyStarted=!!data.started;
@@ -321,7 +325,7 @@ function localDateString(d=new Date()){
  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
  return `${y}-${m}-${day}`;
 }
-let sessionDate=localStorage.getItem("mahjong_v5_session_date")||localDateString();
+let sessionDate=localDateString();
 let selectedMembers=load("mahjong_v6_selected_members",players.map(p=>p.id));
 let started=false;
 
@@ -468,6 +472,10 @@ function saveTables(){
 }
 function backToSetup(){
  started=false;
+ sessionDate=localDateString();
+ sessionDateInput.value=sessionDate;
+ localStorage.setItem("mahjong_v5_session_date",sessionDate);
+ saveSessionDateCloud();
  localStorage.setItem("mahjong_room_started","false");appPage.style.display="none";setupPage.style.display="block";
  renderMemberList();
 }
@@ -926,8 +934,11 @@ async function restoreRoomOnReload(){
     players=Array.isArray(data.players)?data.players:Object.values(data.players||{});
     tables=Array.isArray(data.tables)?data.tables:clone(DEF_T);
     selectedMembers=(Array.isArray(data.selectedMembers)?data.selectedMembers:Object.values(data.selectedMembers||{})).map(Number);
-    sessionDate=String(data.sessionDate||sessionDate);
+    // Restore the room using today's local date; preserve all existing hand dates.
+    sessionDate=localDateString();
     sessionDateInput.value=sessionDate;
+    localStorage.setItem("mahjong_v5_session_date",sessionDate);
+    await set(roomRef("sessionDate"),sessionDate);
     const hv=data.history||{};
     history=Object.entries(hv).map(([key,h])=>({...h,id:key}));
     const alreadyStarted=!!data.started;
