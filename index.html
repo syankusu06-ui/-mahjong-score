@@ -795,7 +795,7 @@ function renderTotals(){
    const places=history.some(h=>Number(h.mode)===4)
      ?[1,2,3,4].map(n=>`${n}着 ${s.places[n]}回`).join(" ／ ")
      :[1,2,3].map(n=>`${n}着 ${s.places[n]}回`).join(" ／ ");
-   return `<div class="memberTotal">
+   return `<div class="memberTotal" data-points="${Number(t.points)||0}" data-chips="${Number(t.chips)||0}" data-yen="${y}" data-avg="${s.games?s.rankSum/s.games:9999}" data-games="${s.games}" data-toprate="${s.games?s.tops/s.games:-1}" data-avoidrate="${s.games?(s.games-s.lasts)/s.games:-1}" data-place1="${s.places[1]||0}" data-place2="${s.places[2]||0}" data-place3="${s.places[3]||0}" data-place4="${s.places[4]||0}">
      <div class="memberTotalHead"><span class="memberTotalName">${p.name}</span><span class="memberTotalMoney ${y>=0?"plus":"minus"}">${y>=0?"+":""}${y.toLocaleString()}円</span></div>
      <div class="statsGrid">
        <div class="statBox"><div class="statLabel">平均順位</div><div class="statValue">${avg}</div></div>
@@ -808,6 +808,15 @@ function renderTotals(){
      <div class="memberTotalSub">${places} ／ 収支 ${y>=0?"+":""}${y.toLocaleString()}円</div>
    </div>`;
  }).join("");
+ const key=document.getElementById("totalSortSelect")?.value||"points";
+ const attr={points:"points",chips:"chips",yen:"yen",avg:"avg",games:"games",topRate:"toprate",avoidRate:"avoidrate",place1:"place1",place2:"place2",place3:"place3",place4:"place4"}[key]||"points";
+ const cards=[...totalsDiv.children];
+ cards.sort((a,b)=>{
+   const av=Number(a.dataset[attr]??0),bv=Number(b.dataset[attr]??0);
+   if(av===bv)return (a.querySelector(".memberTotalName")?.textContent||"").localeCompare(b.querySelector(".memberTotalName")?.textContent||"","ja");
+   return key==="avg"?av-bv:bv-av;
+ });
+ cards.forEach(card=>totalsDiv.appendChild(card));
 }
 function isTobiByPastPoint(mode, pt){
   const n=Number(pt);
