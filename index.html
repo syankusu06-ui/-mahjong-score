@@ -131,7 +131,9 @@ select,input{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;ba
 
   <section id="totalPage" style="display:none">
     <div class="card">
-      <h2>今日の累計</h2>
+      <h2>日別累計</h2>
+      <div class="muted">確認したい日付を選択してください。</div>
+      <select id="dailyDateSelect" class="historyDateSelect" onchange="renderDailyTotals()"></select>
       <div class="muted" id="dailyDateLabel"></div>
       <div class="totalrow"><b>名前</b><b>ポイント</b><b>チップ</b><b>収支</b></div>
       <div id="dailyTotals"></div>
@@ -699,7 +701,17 @@ async function confirmHand(){
 }
 function cancelPending(){pending=null;result.innerHTML="";error.innerHTML='<div class="ok">修正できます。入力を直して、もう一度「計算する」を押してください。</div>';calcButton.disabled=false}
 function renderDailyTotals(){
- const d=sessionDateInput.value||sessionDate;
+ const dateSelect=document.getElementById("dailyDateSelect");
+ const dates=[...new Set(history.map(h=>h.date||"日付未設定"))].filter(d=>d!=="日付未設定").sort().reverse();
+ const fallback=sessionDateInput.value||sessionDate||localDateString();
+ const current=dateSelect?.value||"";
+ if(dateSelect){
+   const options=[...new Set([fallback,...dates])].sort().reverse();
+   dateSelect.innerHTML=options.map(d=>`<option value="${d}">${d}</option>`).join("");
+   const selected=options.includes(current)?current:(options.includes(fallback)?fallback:options[0]);
+   dateSelect.value=selected;
+ }
+ const d=dateSelect?.value||fallback;
  dailyDateLabel.textContent=`対局日：${d}`;
  const daily={};players.forEach(p=>daily[p.id]={id:p.id,points:0,chips:0,hands:0});
  history.filter(h=>(h.date||"")===d).forEach(h=>h.rows.forEach(x=>{if(!daily[x.id])daily[x.id]={id:x.id,points:0,chips:0,hands:0};daily[x.id].points+=x.pt||0;daily[x.id].chips+=x.chip||0;daily[x.id].hands++}));
