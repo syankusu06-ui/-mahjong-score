@@ -515,6 +515,8 @@ function saveTables(){
  saveTablesCloud();
 }
 function backToSetup(){
+ restoreEditedTable();
+ editingHistoryId=null;pending=null;
  started=false;
  sessionDate=localDateString();
  sessionDateInput.value=sessionDate;
@@ -736,6 +738,7 @@ async function confirmHand(){
    ${me?`<p><b>自分の今回：</b> <span class="${me.yen>=0?"plus":"minus"}">${me.yen>=0?"+":""}${me.yen.toLocaleString()}円</span></p>
    <p><b>自分の累計：</b> <span class="${Y(mt)>=0?"plus":"minus"}">${Y(mt)>=0?"+":""}${Y(mt).toLocaleString()}円</span></p>`:""}</div>`;
    pending=null;editingHistoryId=null;calcButton.disabled=false;
+   restoreEditedTable();
  }catch(e){
    console.error(e);
    error.innerHTML='<div class="error">⚠ 保存に失敗しました。この局の元データは残っています。</div>';
