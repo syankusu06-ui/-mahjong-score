@@ -358,7 +358,7 @@ function showPage(x){
  handTab.className=x==="hand"?"tab":"tab light";
  totalTab.className=x==="total"?"tab":"tab light";
  historyTab.className=x==="history"?"tab":"tab light";
- if(x==="total"){renderDailyTotals();renderTotals()}
+ if(x==="total"){renderDailyTotals(true);renderTotals()}
  if(x==="history")renderHistory();
 }
 function renderMemberList(){
@@ -700,21 +700,20 @@ async function confirmHand(){
  }
 }
 function cancelPending(){pending=null;result.innerHTML="";error.innerHTML='<div class="ok">修正できます。入力を直して、もう一度「計算する」を押してください。</div>';calcButton.disabled=false}
-function renderDailyTotals(){
+function renderDailyTotals(refreshDates=false){
  const dateSelect=document.getElementById("dailyDateSelect");
- const dates=[...new Set(history.map(h=>h.date||"日付未設定"))].filter(d=>d!=="日付未設定").sort().reverse();
  const fallback=sessionDateInput.value||sessionDate||localDateString();
- const current=dateSelect?.value||"";
- if(dateSelect){
+ if(refreshDates&&dateSelect){
+   const dates=[...new Set(history.map(h=>h.date||"日付未設定"))].filter(d=>d!=="日付未設定").sort().reverse();
+   const current=dateSelect.value;
    const options=[...new Set([fallback,...dates])].sort().reverse();
    dateSelect.innerHTML=options.map(d=>`<option value="${d}">${d}</option>`).join("");
-   const selected=options.includes(current)?current:(options.includes(fallback)?fallback:options[0]);
-   dateSelect.value=selected;
+   dateSelect.value=options.includes(current)?current:fallback;
  }
  const d=dateSelect?.value||fallback;
  dailyDateLabel.textContent=`対局日：${d}`;
  const daily={};players.forEach(p=>daily[p.id]={id:p.id,points:0,chips:0,hands:0});
- history.filter(h=>(h.date||"")===d).forEach(h=>h.rows.forEach(x=>{if(!daily[x.id])daily[x.id]={id:x.id,points:0,chips:0,hands:0};daily[x.id].points+=x.pt||0;daily[x.id].chips+=x.chip||0;daily[x.id].hands++}));
+ history.filter(h=>(h.date||"")===d).forEach(h=>(h.rows||[]).forEach(x=>{if(!daily[x.id])daily[x.id]={id:x.id,points:0,chips:0,hands:0};daily[x.id].points+=Number(x.pt)||0;daily[x.id].chips+=Number(x.chip)||0;daily[x.id].hands++}));
  dailyTotals.innerHTML=players.map(p=>{const t=daily[p.id],y=Y(t);return `<div class="totalrow"><b>${p.name}</b><span class="${t.points>=0?"plus":"minus"}">${t.points>=0?"+":""}${t.points}</span><span>${t.chips>=0?"+":""}${t.chips}</span><span class="${y>=0?"plus":"minus"}">${y>=0?"+":""}${y.toLocaleString()}円</span></div>`}).join("");
 }
 function renderTotals(){
