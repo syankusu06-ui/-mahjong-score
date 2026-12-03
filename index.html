@@ -355,6 +355,16 @@ let totals=[];
 let totalMode="all";
 let pending=null;
 let editingHistoryId=null;
+let editingTableRestore=null;
+function restoreEditedTable(){
+ if(!editingTableRestore)return;
+ const saved=editingTableRestore;
+ const t=tables[saved.index];
+ if(t){t.mode=saved.mode;t.players=[...saved.players];}
+ editingTableRestore=null;
+ renderTables();renderSelect();
+ if(saved.index>=0)tableSelect.value=String(saved.index);
+}
 function localDateString(d=new Date()){
  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
  return `${y}-${m}-${day}`;
@@ -916,31 +926,33 @@ function renderHistory(){
 async function editHistory(id){
  id=String(id);
  const h=history.find(x=>String(x.id)===id);if(!h)return;
+ if(!Array.isArray(h.rows)||!h.rows.length){alert("この局の参加メンバー情報がないため修正できません。");return;}
  if(!confirm("この局を修正します。入力内容を直して、もう一度確定してください。"))return;
- // 修正中は元の履歴を削除せず、確定時に同じFirebaseキーへ上書きする。
- // これで他端末との同期競合や履歴の一時消失を防ぐ。
+ restoreEditedTable();
+ // 当時の卓メンバー・麻雀方式で入力欄を一時的に再現する。
+ // 卓設定はFirebaseへ保存せず、修正確定後に元へ戻す。
+ let ti=tables.findIndex(t=>t.name===h.tableName);
+ if(ti<0)ti=tables.findIndex(t=>Number(t.mode)===Number(h.mode));
+ if(ti<0){alert("修正対象の卓が見つかりません。卓設定を確認してください。");return;}
+ const t=tables[ti];
+ editingTableRestore={index:ti,mode:t.mode,players:[...(t.players||[])]};
+ t.mode=Number(h.mode)===3?3:4;
+ t.players=h.rows.map(x=>x.id);
  editingHistoryId=id;
  pending=null;
  sessionDate=h.date||sessionDate;
  sessionDateInput.value=sessionDate;
- const ti=tables.findIndex(t=>t.name===h.tableName&&Number(t.mode)===Number(h.mode));
- if(ti>=0)tableSelect.value=String(ti);
+ renderTables();renderSelect();tableSelect.value=String(ti);
  renderHand();
- const t=ti>=0?tables[ti]:null;
- if(t){
-   h.rows.forEach(x=>{
-     const seat=t.players.findIndex(pid=>String(pid)===String(x.id));
-     if(seat>=0){
-       const s=document.getElementById("s"+seat),c=document.getElementById("c"+seat);
-       if(s)s.value=x.raw;
-       if(c)c.value=x.chip;
-     }
-   });
-   const tfIds=h.tobiFromIds||h.rows.filter(x=>x.tobiFrom).map(x=>x.id);
-   const ts1=document.getElementById("tobiFrom1"),ts2=document.getElementById("tobiFrom2");
-   if(ts1)ts1.value=tfIds[0]!=null?String(tfIds[0]):"";
-   if(ts2)ts2.value=tfIds[1]!=null?String(tfIds[1]):"";
- }
+ h.rows.forEach((x,seat)=>{
+   const s=document.getElementById("s"+seat),c=document.getElementById("c"+seat);
+   if(s)s.value=x.raw;
+   if(c)c.value=x.chip;
+ });
+ const tfIds=h.tobiFromIds||h.rows.filter(x=>x.tobiFrom).map(x=>x.id);
+ const ts1=document.getElementById("tobiFrom1"),ts2=document.getElementById("tobiFrom2");
+ if(ts1)ts1.value=tfIds[0]!=null?String(tfIds[0]):"";
+ if(ts2)ts2.value=tfIds[1]!=null?String(tfIds[1]):"";
  showPage("hand");
  error.innerHTML='<div class="ok">修正モードです。内容を直して「計算する」→「確定」してください。</div>';
 }
