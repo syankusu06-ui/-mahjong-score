@@ -41,6 +41,16 @@ select,input{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;ba
 .dayhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .badge{display:inline-block;padding:3px 7px;border-radius:999px;background:#eee;font-size:12px;font-weight:700}
 .tobi{font-weight:800}
+.memberTotal{border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0}
+.memberTotalHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}
+.memberTotalName{font-size:17px;font-weight:800}
+.memberTotalMoney{font-weight:800}
+.statsGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.statBox{background:#f5f5f5;border-radius:9px;padding:8px 5px;text-align:center;min-width:0}
+.statLabel{font-size:11px;color:#666}
+.statValue{font-size:17px;font-weight:800;margin-top:3px;overflow-wrap:anywhere}
+.statSub{font-size:11px;color:#666;margin-top:2px}
+.memberTotalSub{font-size:12px;color:#666;margin-top:8px}
 
 .historyScroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px}
 .historyMatrix{border-collapse:collapse;width:max-content;min-width:100%;font-size:14px}
@@ -140,8 +150,7 @@ select,input{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;ba
     </div>
     <div class="card">
       <h2>トータル累計</h2>
-      <div class="muted">保存されている全対局の累計</div>
-      <div class="totalrow"><b>名前</b><b>ポイント</b><b>チップ</b><b>収支</b></div>
+      <div class="muted">保存されている全対局の累計・成績</div>
       <div id="totals"></div>
       <div class="actions"><button class="light" onclick="resetTotals()">トータル累計をリセット</button></div>
     </div>
@@ -718,7 +727,48 @@ function renderDailyTotals(refreshDates=false){
 }
 function renderTotals(){
  ensureTotals();
- totalsDiv.innerHTML=players.map(p=>{const t=totals.find(x=>x.id===p.id)||{points:0,chips:0},y=Y(t);return `<div class="totalrow"><b>${p.name}</b><span class="${t.points>=0?"plus":"minus"}">${t.points>=0?"+":""}${t.points}</span><span>${t.chips>=0?"+":""}${t.chips}</span><span class="${y>=0?"plus":"minus"}">${y>=0?"+":""}${y.toLocaleString()}円</span></div>`}).join("");
+ const stats={};
+ players.forEach(p=>stats[p.id]={games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0});
+ history.forEach(h=>{
+   const rows=Array.isArray(h.rows)?h.rows:[];
+   const mode=Number(h.mode)===3?3:4;
+   const rawValues=rows.map(x=>Number(x.raw));
+   const hasRaw=rawValues.length===rows.length&&rawValues.every(Number.isFinite);
+   const maxRaw=hasRaw?Math.max(...rawValues):null;
+   const minRaw=hasRaw?Math.min(...rawValues):null;
+   const maxRank=Math.max(0,...rows.map(x=>Number(x.rank)||0));
+   rows.forEach(x=>{
+     const s=stats[x.id]||(stats[x.id]={games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0});
+     const rank=Number(x.rank)||0;
+     s.games++;
+     s.rankSum+=rank;
+     if(rank>=1&&rank<=4)s.places[rank]++;
+     if(hasRaw?Number(x.raw)===maxRaw:rank===1)s.tops++;
+     if(hasRaw?Number(x.raw)===minRaw:rank===maxRank)s.lasts++;
+   });
+ });
+ totalsDiv.innerHTML=players.map(p=>{
+   const t=totals.find(x=>x.id===p.id)||{points:0,chips:0};
+   const s=stats[p.id]||{games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0};
+   const y=Y(t),avg=s.games?(s.rankSum/s.games).toFixed(2):"—";
+   const rate=v=>s.games?(v/s.games*100).toFixed(1)+"%":"—";
+   const placeLabels=history.some(h=>Number(h.mode)===4)?"1着・2着・3着・4着":"1着・2着・3着";
+   const places=history.some(h=>Number(h.mode)===4)
+     ?[1,2,3,4].map(n=>`${n}着 ${s.places[n]}回`).join(" ／ ")
+     :[1,2,3].map(n=>`${n}着 ${s.places[n]}回`).join(" ／ ");
+   return `<div class="memberTotal">
+     <div class="memberTotalHead"><span class="memberTotalName">${p.name}</span><span class="memberTotalMoney ${y>=0?"plus":"minus"}">${y>=0?"+":""}${y.toLocaleString()}円</span></div>
+     <div class="statsGrid">
+       <div class="statBox"><div class="statLabel">平均順位</div><div class="statValue">${avg}</div></div>
+       <div class="statBox"><div class="statLabel">半荘数</div><div class="statValue">${s.games}</div></div>
+       <div class="statBox"><div class="statLabel">トップ率</div><div class="statValue">${rate(s.tops)}</div><div class="statSub">${s.tops}回</div></div>
+       <div class="statBox"><div class="statLabel">ラス回避率</div><div class="statValue">${rate(s.games-s.lasts)}</div><div class="statSub">ラス ${s.lasts}回</div></div>
+       <div class="statBox"><div class="statLabel">ポイント</div><div class="statValue">${t.points>=0?"+":""}${t.points}</div></div>
+       <div class="statBox"><div class="statLabel">チップ</div><div class="statValue">${t.chips>=0?"+":""}${t.chips}</div></div>
+     </div>
+     <div class="memberTotalSub">${places} ／ 収支 ${y>=0?"+":""}${y.toLocaleString()}円</div>
+   </div>`;
+ }).join("");
 }
 function isTobiByPastPoint(mode, pt){
   const n=Number(pt);
