@@ -51,6 +51,9 @@ select,input{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;ba
 .statValue{font-size:17px;font-weight:800;margin-top:3px;overflow-wrap:anywhere}
 .statSub{font-size:11px;color:#666;margin-top:2px}
 .memberTotalSub{font-size:12px;color:#666;margin-top:8px}
+.totalModeTabs{display:flex;gap:6px;margin-top:12px}
+.totalModeTabs button{flex:1;padding:10px 8px;background:#e8e8e8;color:#222;border:1px solid #ddd}
+.totalModeTabs button.active{background:#222;color:#fff;border-color:#222}
 
 .historyScroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px}
 .historyMatrix{border-collapse:collapse;width:max-content;min-width:100%;font-size:14px}
@@ -151,6 +154,11 @@ select,input{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;ba
     <div class="card">
       <h2>トータル累計</h2>
       <div class="muted">保存されている全対局の累計・成績</div>
+      <div class="totalModeTabs" role="group" aria-label="集計対象">
+        <button type="button" class="active" data-mode="all" onclick="setTotalMode('all')">全部</button>
+        <button type="button" data-mode="4" onclick="setTotalMode('4')">4麻</button>
+        <button type="button" data-mode="3" onclick="setTotalMode('3')">3麻</button>
+      </div>
       <label for="totalSortSelect" class="muted" style="display:block;margin-top:12px">並び替え</label>
       <select id="totalSortSelect" style="margin-top:5px" onchange="renderTotals()">
         <option value="points">ポイントが多い順</option>
@@ -344,6 +352,7 @@ let players=load("mahjong_v3_players",DEF_P);
 let tables=load("mahjong_v3_tables",DEF_T);
 let history=load("mahjong_v5_history",[]);
 let totals=[];
+let totalMode="all";
 let pending=null;
 let editingHistoryId=null;
 function localDateString(d=new Date()){
@@ -739,11 +748,25 @@ function renderDailyTotals(refreshDates=false){
  history.filter(h=>(h.date||"")===d).forEach(h=>(h.rows||[]).forEach(x=>{if(!daily[x.id])daily[x.id]={id:x.id,points:0,chips:0,hands:0};daily[x.id].points+=Number(x.pt)||0;daily[x.id].chips+=Number(x.chip)||0;daily[x.id].hands++}));
  dailyTotals.innerHTML=players.map(p=>{const t=daily[p.id],y=Y(t);return `<div class="totalrow"><b>${p.name}</b><span class="${t.points>=0?"plus":"minus"}">${t.points>=0?"+":""}${t.points}</span><span>${t.chips>=0?"+":""}${t.chips}</span><span class="${y>=0?"plus":"minus"}">${y>=0?"+":""}${y.toLocaleString()}円</span></div>`}).join("");
 }
+function setTotalMode(mode){
+ totalMode=["all","3","4"].includes(String(mode))?String(mode):"all";
+ document.querySelectorAll(".totalModeTabs button").forEach(b=>b.classList.toggle("active",b.dataset.mode===totalMode));
+ renderTotals();
+}
 function renderTotals(){
  ensureTotals();
+ const selectedHistory=history.filter(h=>totalMode==="all"||Number(h.mode)===(Number(totalMode)));
+ const modeTotalsMap={};
+ selectedHistory.forEach(h=>(Array.isArray(h.rows)?h.rows:[]).forEach(x=>{
+   if(!modeTotalsMap[x.id])modeTotalsMap[x.id]={id:x.id,points:0,chips:0,hands:0};
+   modeTotalsMap[x.id].points+=Number(x.pt)||0;
+   modeTotalsMap[x.id].chips+=Number(x.chip)||0;
+   modeTotalsMap[x.id].hands++;
+ }));
+ const modeTotals=Object.values(modeTotalsMap);
  const stats={};
  players.forEach(p=>stats[p.id]={games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0});
- history.forEach(h=>{
+ selectedHistory.forEach(h=>{
    const rows=Array.isArray(h.rows)?h.rows:[];
    const mode=Number(h.mode)===3?3:4;
    const rawValues=rows.map(x=>Number(x.raw));
@@ -763,8 +786,8 @@ function renderTotals(){
  });
  const sortKey=document.getElementById("totalSortSelect")?.value||"points";
  const sortedPlayers=[...players].sort((a,b)=>{
-   const ta=totals.find(x=>x.id===a.id)||{points:0,chips:0};
-   const tb=totals.find(x=>x.id===b.id)||{points:0,chips:0};
+   const ta=modeTotals.find(x=>x.id===a.id)||{points:0,chips:0};
+   const tb=modeTotals.find(x=>x.id===b.id)||{points:0,chips:0};
    const sa=stats[a.id]||{games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0};
    const sb=stats[b.id]||{games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0};
    const metric=(p,t,s)=>{
@@ -787,12 +810,12 @@ function renderTotals(){
    return sortKey==="avg"?av-bv:bv-av;
  });
  totalsDiv.innerHTML=sortedPlayers.map(p=>{
-   const t=totals.find(x=>x.id===p.id)||{points:0,chips:0};
+   const t=modeTotals.find(x=>x.id===p.id)||{points:0,chips:0};
    const s=stats[p.id]||{games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0};
    const y=Y(t),avg=s.games?(s.rankSum/s.games).toFixed(2):"—";
    const rate=v=>s.games?(v/s.games*100).toFixed(1)+"%":"—";
-   const placeLabels=history.some(h=>Number(h.mode)===4)?"1着・2着・3着・4着":"1着・2着・3着";
-   const places=history.some(h=>Number(h.mode)===4)
+   const placeLabels=selectedHistory.some(h=>Number(h.mode)===4)?"1着・2着・3着・4着":"1着・2着・3着";
+   const places=selectedHistory.some(h=>Number(h.mode)===4)
      ?[1,2,3,4].map(n=>`${n}着 ${s.places[n]}回`).join(" ／ ")
      :[1,2,3].map(n=>`${n}着 ${s.places[n]}回`).join(" ／ ");
    return `<div class="memberTotal" data-points="${Number(t.points)||0}" data-chips="${Number(t.chips)||0}" data-yen="${y}" data-avg="${s.games?s.rankSum/s.games:9999}" data-games="${s.games}" data-toprate="${s.games?s.tops/s.games:-1}" data-avoidrate="${s.games?(s.games-s.lasts)/s.games:-1}" data-place1="${s.places[1]||0}" data-place2="${s.places[2]||0}" data-place3="${s.places[3]||0}" data-place4="${s.places[4]||0}">
@@ -1070,7 +1093,7 @@ async function restoreRoomOnReload(){
 }
 
 // Functions used by inline HTML handlers must be exposed on window because this is an ES module.
-Object.assign(window,{startSession,selectAllMembers,clearMembers,addMember,backToSetup,showPage,renderDailyTotals,renderTotals,swapSeat,changeTableMode,renderHand,calc,confirmHand,cancelPending,resetHistory,resetTotals,editHistory,deleteHistory,renderHistory,createRoom,joinRoom,openPastEntry,renderPastInputs,savePastGame,backupData});
+Object.assign(window,{setTotalMode,startSession,selectAllMembers,clearMembers,addMember,backToSetup,showPage,renderDailyTotals,renderTotals,swapSeat,changeTableMode,renderHand,calc,confirmHand,cancelPending,resetHistory,resetTotals,editHistory,deleteHistory,renderHistory,createRoom,joinRoom,openPastEntry,renderPastInputs,savePastGame,backupData});
 window.createRoom=createRoom;window.joinRoom=joinRoom;
 restoreRoomOnReload();
 </script>
