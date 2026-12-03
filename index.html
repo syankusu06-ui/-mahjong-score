@@ -815,7 +815,7 @@ function renderTotals(){
    const y=Y(t),avg=s.games?(s.rankSum/s.games).toFixed(2):"—";
    const rate=v=>s.games?(v/s.games*100).toFixed(1)+"%":"—";
    const placeLabels=selectedHistory.some(h=>Number(h.mode)===4)?"1着・2着・3着・4着":"1着・2着・3着";
-   const places=history.some(h=>Number(h.mode)===4)
+   const places=selectedHistory.some(h=>Number(h.mode)===4)
      ?[1,2,3,4].map(n=>`${n}着 ${s.places[n]}回`).join(" ／ ")
      :[1,2,3].map(n=>`${n}着 ${s.places[n]}回`).join(" ／ ");
    return `<div class="memberTotal" data-points="${Number(t.points)||0}" data-chips="${Number(t.chips)||0}" data-yen="${y}" data-avg="${s.games?s.rankSum/s.games:9999}" data-games="${s.games}" data-toprate="${s.games?s.tops/s.games:-1}" data-avoidrate="${s.games?(s.games-s.lasts)/s.games:-1}" data-place1="${s.places[1]||0}" data-place2="${s.places[2]||0}" data-place3="${s.places[3]||0}" data-place4="${s.places[4]||0}">
