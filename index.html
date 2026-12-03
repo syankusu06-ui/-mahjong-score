@@ -164,20 +164,24 @@ select,input{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;ba
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
 import { getDatabase, ref, set, onValue, push, remove, get } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js";
 const firebaseConfig={apiKey:"AIzaSyCVHS8hMzWimVCgHO5iCw5KC77hes3Ve9s",authDomain:"marjanscore.firebaseapp.com",databaseURL:"https://marjanscore-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"marjanscore",storageBucket:"marjanscore.firebasestorage.app",messagingSenderId:"18957066916",appId:"1:18957066916:web:27c735127c530eff033c31"};
-const firebaseApp=initializeApp(firebaseConfig),db=getDatabase(firebaseApp);
+const firebaseApp=initializeApp(firebaseConfig),db=getDatabase(firebaseApp),auth=getAuth(firebaseApp);
+// Firebase Auth keeps this anonymous session on the device across reloads.
+const authReady=signInAnonymously(auth).then(()=>true).catch(e=>{console.error("Firebase anonymous authentication",e);setFirebaseStatus("Firebase認証に失敗しました。通信状態とFirebase Authenticationの匿名ログイン設定を確認してください。");return false;});
+async function requireFirebaseAuth(){if(!await authReady)throw new Error("Firebase authentication failed");}
 let roomCode=localStorage.getItem("mahjong_room_code")||"",roomListening=false,applyingRemote=false;
 let clientId=localStorage.getItem("mahjong_client_id")||Math.random().toString(36).slice(2,10);
 localStorage.setItem("mahjong_client_id",clientId);
 function roomRef(path=""){return ref(db,`rooms/${roomCode}${path?"/"+path:""}`)}
 function cleanRoomCode(v){return String(v||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,12)}
 function setFirebaseStatus(msg,ok=false){const e=document.getElementById("firebaseStatus");if(e)e.innerHTML=ok?`<span class="online">● ${msg}</span>`:msg}
-function savePlayersCloud(){if(roomCode&&!applyingRemote)set(roomRef("players"),players)}
-function saveTablesCloud(){if(roomCode&&!applyingRemote)set(roomRef("tables"),tables)}
-function saveSessionDateCloud(){if(roomCode&&!applyingRemote)set(roomRef("sessionDate"),sessionDate)}
-function saveSelectedMembersCloud(){if(roomCode&&!applyingRemote)set(roomRef("selectedMembers"),selectedMembers)}
-function saveStartedCloud(v=true){if(roomCode&&!applyingRemote)set(roomRef("started"),v)}
+function savePlayersCloud(){if(roomCode&&!applyingRemote)authReady.then(ok=>{if(ok)return set(roomRef("players"),players)}).catch(console.error)}
+function saveTablesCloud(){if(roomCode&&!applyingRemote)authReady.then(ok=>{if(ok)return set(roomRef("tables"),tables)}).catch(console.error)}
+function saveSessionDateCloud(){if(roomCode&&!applyingRemote)authReady.then(ok=>{if(ok)return set(roomRef("sessionDate"),sessionDate)}).catch(console.error)}
+function saveSelectedMembersCloud(){if(roomCode&&!applyingRemote)authReady.then(ok=>{if(ok)return set(roomRef("selectedMembers"),selectedMembers)}).catch(console.error)}
+function saveStartedCloud(v=true){if(roomCode&&!applyingRemote)authReady.then(ok=>{if(ok)return set(roomRef("started"),v)}).catch(console.error)}
 function historyObject(){const o={};history.forEach(h=>{const key=String(h.id||Date.now()+Math.random());const copy=clone(h);delete copy.id;o[key]=copy});return o}
 
 function enterSharedSession(){
@@ -241,6 +245,7 @@ function listenRoom(){
 }
 
 async function createRoom(){
+ await requireFirebaseAuth();
  roomCode=Math.random().toString(36).slice(2,8).toUpperCase();
  localStorage.setItem("mahjong_room_code",roomCode);
  localStorage.setItem("mahjong_room_started","false");
@@ -258,6 +263,7 @@ async function createRoom(){
 }
 
 async function joinRoom(){
+ await requireFirebaseAuth();
  const code=cleanRoomCode(document.getElementById("roomCodeInput").value);
  if(code.length<4){setFirebaseStatus("4文字以上のルームコードを入力してください。");return}
  roomCode=code;roomListening=false;
@@ -439,12 +445,12 @@ function startSession(){
 
    // Then sync the session state to Firebase. Do not block the local UI on network errors.
    if(roomCode){
-     Promise.all([
+     authReady.then(ok=>{if(!ok)throw new Error("Firebase authentication failed");return Promise.all([
        set(roomRef("selectedMembers"),selectedMembers),
        set(roomRef("sessionDate"),sessionDate),
        set(roomRef("tables"),tables),
        set(roomRef("started"),true)
-     ]).then(()=>{
+     ])}).then(()=>{
        setFirebaseStatus(`ルーム ${roomCode}｜対局中`,true);
      }).catch(e=>{
        console.error("startSession cloud sync",e);
@@ -646,6 +652,7 @@ function renderPending(){
 }
 async function confirmHand(){
  if(!pending)return;
+ if(roomCode)await requireFirebaseAuth();
  const record={date:sessionDate,time:new Date().toLocaleString("ja-JP"),tableName:pending.tableName,mode:pending.mode,rows:clone(pending.rows),tobiFromIds:clone(pending.tobiFromIds||[])};
  const isEditing=!!editingHistoryId;
  const targetId=editingHistoryId;
@@ -798,6 +805,7 @@ async function editHistory(id){
  error.innerHTML='<div class="ok">修正モードです。内容を直して「計算する」→「確定」してください。</div>';
 }
 async function deleteHistory(id){
+ if(roomCode)await requireFirebaseAuth();
  id=String(id);
  const h=history.find(x=>String(x.id)===id); if(!h)return;
  const date=h.date||"日付未設定";
@@ -811,7 +819,7 @@ async function deleteHistory(id){
    if(roomCode)setFirebaseStatus("局を削除しました。",true);
  }catch(e){ console.error("deleteHistory",e); alert("削除に失敗しました。データは変更されていません。"); }
 }
-async function resetHistory(){if(!confirm("局履歴をリセットしますか？"))return;if(roomCode)await set(roomRef("history"),{});history=[];localStorage.setItem("mahjong_v5_history","[]");ensureTotals();renderHistory();renderDailyTotals()}
+async function resetHistory(){if(!confirm("局履歴をリセットしますか？"))return;if(roomCode)await requireFirebaseAuth();if(roomCode)await set(roomRef("history"),{});history=[];localStorage.setItem("mahjong_v5_history","[]");ensureTotals();renderHistory();renderDailyTotals()}
 
 function openPastEntry(){
  const box=document.getElementById("pastEntry");
@@ -839,6 +847,7 @@ function renderPastInputs(){
  box.innerHTML=`<div class="muted">ポイントとチップを入力（ポイント合計・チップ合計は0にしてください）</div><div style="display:grid;gap:7px;margin-top:7px">${ids.map(id=>{const p=P(id);return `<div style="display:grid;grid-template-columns:1fr 110px 90px;gap:6px;align-items:center"><b>${p?p.name:"不明"}</b><input type="number" step="1" class="pastPt" data-id="${id}" placeholder="ポイント"><input type="number" step="1" class="pastChip" data-id="${id}" value="0" placeholder="チップ"></div>`}).join("")}</div>`;
 }
 async function savePastGame(){
+ if(roomCode)await requireFirebaseAuth();
  const err=document.getElementById("pastError");err.innerHTML="";
  const date=document.getElementById("pastDate").value||sessionDate;
  const tableIndex=Number(document.getElementById("pastTable").value||0);
@@ -864,6 +873,7 @@ async function savePastGame(){
 }
 async function backupData(){
  try{
+   if(roomCode)await requireFirebaseAuth();
    const payload={version:"mahjong-backup-1",createdAt:new Date().toISOString(),roomCode:roomCode||null,localStorage:{players,tables,history,sessionDate,selectedMembers,totals},firebase:null};
    if(roomCode){const snap=await get(roomRef());payload.firebase=snap.exists()?snap.val():null;}
    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
@@ -897,6 +907,7 @@ renderHistory();
 
 // Reload-safe room restore: if this device was already in a room, reconnect automatically.
 async function restoreRoomOnReload(){
+  await requireFirebaseAuth();
   const saved=cleanRoomCode(localStorage.getItem("mahjong_room_code")||"");
   if(!saved)return;
   roomCode=saved;
