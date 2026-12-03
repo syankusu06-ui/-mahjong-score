@@ -151,6 +151,20 @@ select,input{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;ba
     <div class="card">
       <h2>トータル累計</h2>
       <div class="muted">保存されている全対局の累計・成績</div>
+      <label for="totalSortSelect" class="muted" style="display:block;margin-top:12px">並び替え</label>
+      <select id="totalSortSelect" style="margin-top:5px" onchange="renderTotals()">
+        <option value="points">ポイントが多い順</option>
+        <option value="chips">チップが多い順</option>
+        <option value="yen">収支が高い順</option>
+        <option value="avg">平均順位が良い順</option>
+        <option value="games">半荘数が多い順</option>
+        <option value="topRate">トップ率が高い順</option>
+        <option value="avoidRate">ラス回避率が高い順</option>
+        <option value="place1">1着回数が多い順</option>
+        <option value="place2">2着回数が多い順</option>
+        <option value="place3">3着回数が多い順</option>
+        <option value="place4">4着回数が多い順</option>
+      </select>
       <div id="totals"></div>
       <div class="actions"><button class="light" onclick="resetTotals()">トータル累計をリセット</button></div>
     </div>
@@ -747,7 +761,32 @@ function renderTotals(){
      if(hasRaw?Number(x.raw)===minRaw:rank===maxRank)s.lasts++;
    });
  });
- totalsDiv.innerHTML=players.map(p=>{
+ const sortKey=document.getElementById("totalSortSelect")?.value||"points";
+ const sortedPlayers=[...players].sort((a,b)=>{
+   const ta=totals.find(x=>x.id===a.id)||{points:0,chips:0};
+   const tb=totals.find(x=>x.id===b.id)||{points:0,chips:0};
+   const sa=stats[a.id]||{games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0};
+   const sb=stats[b.id]||{games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0};
+   const metric=(p,t,s)=>{
+     switch(sortKey){
+       case "chips": return t.chips;
+       case "yen": return Y(t);
+       case "avg": return s.games?s.rankSum/s.games:Number.POSITIVE_INFINITY;
+       case "games": return s.games;
+       case "topRate": return s.games?s.tops/s.games:-1;
+       case "avoidRate": return s.games?(s.games-s.lasts)/s.games:-1;
+       case "place1": return s.places[1]||0;
+       case "place2": return s.places[2]||0;
+       case "place3": return s.places[3]||0;
+       case "place4": return s.places[4]||0;
+       default: return t.points;
+     }
+   };
+   const av=metric(a,ta,sa),bv=metric(b,tb,sb);
+   if(av===bv)return String(a.name).localeCompare(String(b.name),"ja");
+   return sortKey==="avg"?av-bv:bv-av;
+ });
+ totalsDiv.innerHTML=sortedPlayers.map(p=>{
    const t=totals.find(x=>x.id===p.id)||{points:0,chips:0};
    const s=stats[p.id]||{games:0,rankSum:0,places:{1:0,2:0,3:0,4:0},tops:0,lasts:0};
    const y=Y(t),avg=s.games?(s.rankSum/s.games).toFixed(2):"—";
