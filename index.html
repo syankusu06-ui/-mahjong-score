@@ -1070,7 +1070,7 @@ async function restoreRoomOnReload(){
 }
 
 // Functions used by inline HTML handlers must be exposed on window because this is an ES module.
-Object.assign(window,{startSession,selectAllMembers,clearMembers,addMember,backToSetup,showPage,renderDailyTotals,swapSeat,changeTableMode,renderHand,calc,confirmHand,cancelPending,resetHistory,resetTotals,editHistory,deleteHistory,renderHistory,createRoom,joinRoom,openPastEntry,renderPastInputs,savePastGame,backupData});
+Object.assign(window,{startSession,selectAllMembers,clearMembers,addMember,backToSetup,showPage,renderDailyTotals,renderTotals,swapSeat,changeTableMode,renderHand,calc,confirmHand,cancelPending,resetHistory,resetTotals,editHistory,deleteHistory,renderHistory,createRoom,joinRoom,openPastEntry,renderPastInputs,savePastGame,backupData});
 window.createRoom=createRoom;window.joinRoom=joinRoom;
 restoreRoomOnReload();
 </script>
